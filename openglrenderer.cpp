@@ -10,6 +10,7 @@
 #include <QDebug>
 #include <QtMath>
 #include <QSGSimpleTextureNode>
+#include <QUrl>
 
 // Simplified rendering using basic rectangles for now
 class Simple3DNode : public QSGGeometryNode
@@ -222,9 +223,16 @@ void OpenGLRenderer::clearObjects()
 
 bool OpenGLRenderer::loadObjFile(const QString &filePath)
 {
+    // Convert URL to local file path if necessary
+    QString localPath = filePath;
+    if (filePath.startsWith("file://")) {
+        QUrl url(filePath);
+        localPath = url.toLocalFile();
+    }
+    
     Object3D object;
-    if (parseObjFile(filePath, object)) {
-        QFileInfo fileInfo(filePath);
+    if (parseObjFile(localPath, object)) {
+        QFileInfo fileInfo(localPath);
         object.name = fileInfo.baseName();
         m_objects.append(object);
         update();
@@ -437,15 +445,24 @@ void OpenGLRenderer::generateSphereVertices(float x, float y, float z, float rad
 
 bool OpenGLRenderer::parseObjFile(const QString &filePath, Object3D &object)
 {
+    qDebug() << "Attempting to open OBJ file:" << filePath;
+    
     QFile file(filePath);
     if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
         qWarning() << "Cannot open OBJ file:" << filePath;
+        qWarning() << "File exists:" << QFileInfo(filePath).exists();
+        qWarning() << "File readable:" << QFileInfo(filePath).isReadable();
         return false;
     }
+    
+    qDebug() << "Successfully opened OBJ file, file size:" << file.size() << "bytes";
     
     QTextStream in(&file);
     QVector<QVector3D> positions;
     QVector3D defaultColor(0.7f, 0.7f, 0.7f);
+    
+    int vertexCount = 0;
+    int faceCount = 0;
     
     while (!in.atEnd()) {
         QString line = in.readLine().trimmed();
@@ -459,8 +476,10 @@ bool OpenGLRenderer::parseObjFile(const QString &filePath, Object3D &object)
             float y = parts[2].toFloat();
             float z = parts[3].toFloat();
             positions.append(QVector3D(x, y, z));
+            vertexCount++;
         } else if (parts[0] == "f" && parts.size() >= 4) {
             // Face (assuming triangular faces)
+            faceCount++;
             for (int i = 1; i <= 3; ++i) {
                 QStringList vertexData = parts[i].split('/');
                 int vertexIndex = vertexData[0].toInt() - 1; // OBJ indices are 1-based
@@ -477,5 +496,18 @@ bool OpenGLRenderer::parseObjFile(const QString &filePath, Object3D &object)
         }
     }
     
-    return !object.vertices.isEmpty();
+    qDebug() << "OBJ file parsing complete:";
+    qDebug() << "- Vertices read from file:" << vertexCount;
+    qDebug() << "- Faces read from file:" << faceCount;
+    qDebug() << "- Final vertex count:" << object.vertices.size();
+    qDebug() << "- Final index count:" << object.indices.size();
+    
+    bool success = !object.vertices.isEmpty();
+    if (success) {
+        qDebug() << "OBJ file loaded successfully!";
+    } else {
+        qWarning() << "OBJ file loading failed - no vertices found";
+    }
+    
+    return success;
 }
