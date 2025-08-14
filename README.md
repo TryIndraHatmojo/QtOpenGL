@@ -207,9 +207,14 @@ FileDialog {
 
 ### 3. Kontrol Kamera
 
-- **Mouse Drag**: Rotasi kamera
-- **Mouse Wheel**: Zoom in/out
-- **Slider**: Kontrol presisi untuk rotasi dan zoom
+- **Object Rotation Mode**: Mouse drag untuk rotasi objek, mouse wheel untuk zoom
+- **Camera Control Mode**: Mouse drag untuk memindahkan posisi kamera (panning), mouse wheel untuk maju/mundur
+- **Slider**: Kontrol presisi untuk posisi dan zoom kamera
+
+### 4. Log Event
+
+- Setiap aksi (add, clear, load file, dsb) akan tercatat di panel log event di bawah area renderer
+- Log event menampilkan status berhasil/gagal dan info lain secara real-time
 
 ## Implementasi Teknis
 
@@ -307,9 +312,9 @@ target_link_libraries(appQtOpenGLPart4
 
 ### 2. Build Steps
 
-```bash
+```powershell
 cd QtOpenGLPart4
-mkdir build && cd build
+mkdir build; cd build
 cmake ..
 cmake --build .
 ```
@@ -407,6 +412,11 @@ void loadShader(const QString &vertexShader, const QString &fragmentShader);
 
 ## Kesimpulan
 
-Project ini mendemonstrasikan integrasi yang kuat antara Qt QML dan OpenGL untuk membuat aplikasi 3D interactive. Dengan arsitektur yang modular dan extensible, aplikasi ini dapat dengan mudah dikembangkan untuk fitur-fitur yang lebih advanced seperti lighting, texturing, animation, dan physics simulation.
+Project ini mendemonstrasikan integrasi antara Qt QML dan OpenGL untuk aplikasi 3D interaktif dengan fitur:
 
-Kombinasi antara C++ untuk performance-critical rendering code dan QML untuk UI yang responsive memberikan balance yang optimal antara performance dan development productivity.
+- Penambahan objek cube, sphere, custom geometry
+- Import file OBJ
+- Kontrol kamera (panning, zoom, rotasi objek)
+- Panel log event interaktif
+
+Arsitektur modular memudahkan pengembangan fitur lanjutan seperti lighting, texturing, animasi, dan simulasi fisika. Kombinasi C++ untuk rendering dan QML untuk UI memberikan performa dan produktivitas optimal.
