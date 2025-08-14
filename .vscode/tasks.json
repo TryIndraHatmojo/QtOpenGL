@@ -1,0 +1,18 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Build Qt OpenGL Application",
+			"type": "shell",
+			"command": "cmake",
+			"args": [
+				"--build",
+				"."
+			],
+			"problemMatcher": [
+				"$gcc"
+			],
+			"group": "build"
+		}
+	]
+}
