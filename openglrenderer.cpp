@@ -287,61 +287,133 @@ QSGNode* OpenGLRenderer::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData*)
     // Clear old children
     rootNode->removeAllChildNodes();
     
-    // Add simple rectangle nodes for each object for now
+    // Create geometry nodes for each object
     for (int i = 0; i < m_objects.size(); ++i) {
         const Object3D &object = m_objects[i];
         if (!object.vertices.isEmpty()) {
-            // Create a simple rectangle to represent each 3D object
-            QSGSimpleRectNode *rectNode = new QSGSimpleRectNode();
             
-            // Position based on object's first vertex with camera transformations
-            QVector3D pos = object.vertices.first().position;
+            // Create geometry node for proper 3D rendering
+            QSGGeometryNode *geometryNode = new QSGGeometryNode();
             
-            // Apply camera translation (move world relative to camera)
-            pos -= QVector3D(m_cameraX, m_cameraY, m_cameraZ);
+            // Create geometry based on indices
+            int triangleCount = object.indices.size() / 3;
+            if (triangleCount == 0 && object.vertices.size() >= 3) {
+                // If no indices, assume it's a simple triangle
+                triangleCount = object.vertices.size() / 3;
+            }
             
-            // Apply camera rotations
-            float cosCamY = cos(qDegreesToRadians(m_cameraRotationY));
-            float sinCamY = sin(qDegreesToRadians(m_cameraRotationY));
-            float cosCamX = cos(qDegreesToRadians(m_cameraRotationX));
-            float sinCamX = sin(qDegreesToRadians(m_cameraRotationX));
-            
-            // Rotate around Y axis (camera rotation Y)
-            float tempX = pos.x() * cosCamY + pos.z() * sinCamY;
-            float tempZ = -pos.x() * sinCamY + pos.z() * cosCamY;
-            pos.setX(tempX);
-            pos.setZ(tempZ);
-            
-            // Rotate around X axis (camera rotation X)
-            float tempY = pos.y() * cosCamX - pos.z() * sinCamX;
-            tempZ = pos.y() * sinCamX + pos.z() * cosCamX;
-            pos.setY(tempY);
-            pos.setZ(tempZ);
-            
-            // Apply object rotations (existing rotation system)
-            float cosY = cos(qDegreesToRadians(m_rotationY));
-            float sinY = sin(qDegreesToRadians(m_rotationY));
-            float cosX = cos(qDegreesToRadians(m_rotationX));
-            float sinX = sin(qDegreesToRadians(m_rotationX));
-            
-            float x = pos.x() * cosY - pos.z() * sinY;
-            float z = pos.x() * sinY + pos.z() * cosY;
-            float y = pos.y() * cosX - z * sinX;
-            
-            // Scale and translate to screen coordinates
-            float screenX = x * 50 * m_zoom + width() / 2;
-            float screenY = y * 50 * m_zoom + height() / 2;
-            
-            QRectF rect(screenX - 20, screenY - 20, 40, 40);
-            rectNode->setRect(rect);
-            
-            // Set color from vertex
-            QColor color = QColor::fromRgbF(object.vertices.first().color.x(),
-                                          object.vertices.first().color.y(),
-                                          object.vertices.first().color.z());
-            rectNode->setColor(color);
-            
-            rootNode->appendChildNode(rectNode);
+            if (triangleCount > 0) {
+                QSGGeometry *geometry = new QSGGeometry(QSGGeometry::defaultAttributes_Point2D(), triangleCount * 3);
+                geometry->setDrawingMode(QSGGeometry::DrawTriangles);
+                
+                QSGGeometry::Point2D *vertices = geometry->vertexDataAsPoint2D();
+                
+                // Process triangles
+                for (int t = 0; t < triangleCount; ++t) {
+                    for (int v = 0; v < 3; ++v) {
+                        int vertexIndex;
+                        
+                        if (!object.indices.isEmpty()) {
+                            int indexPos = t * 3 + v;
+                            if (indexPos < object.indices.size()) {
+                                vertexIndex = object.indices[indexPos];
+                            } else {
+                                vertexIndex = 0;
+                            }
+                        } else {
+                            vertexIndex = t * 3 + v;
+                        }
+                        
+                        if (vertexIndex < object.vertices.size()) {
+                            QVector3D pos = object.vertices[vertexIndex].position;
+                            
+                            // Apply camera transformations
+                            pos -= QVector3D(m_cameraX, m_cameraY, m_cameraZ);
+                            
+                            // Apply camera rotations
+                            float cosCamY = cos(qDegreesToRadians(m_cameraRotationY));
+                            float sinCamY = sin(qDegreesToRadians(m_cameraRotationY));
+                            float cosCamX = cos(qDegreesToRadians(m_cameraRotationX));
+                            float sinCamX = sin(qDegreesToRadians(m_cameraRotationX));
+                            
+                            // Rotate around Y axis
+                            float tempX = pos.x() * cosCamY + pos.z() * sinCamY;
+                            float tempZ = -pos.x() * sinCamY + pos.z() * cosCamY;
+                            pos.setX(tempX);
+                            pos.setZ(tempZ);
+                            
+                            // Rotate around X axis
+                            float tempY = pos.y() * cosCamX - pos.z() * sinCamX;
+                            tempZ = pos.y() * sinCamX + pos.z() * cosCamX;
+                            pos.setY(tempY);
+                            pos.setZ(tempZ);
+                            
+                            // Apply object rotations
+                            float cosY = cos(qDegreesToRadians(m_rotationY));
+                            float sinY = sin(qDegreesToRadians(m_rotationY));
+                            float cosX = cos(qDegreesToRadians(m_rotationX));
+                            float sinX = sin(qDegreesToRadians(m_rotationX));
+                            
+                            float x = pos.x() * cosY - pos.z() * sinY;
+                            float z = pos.x() * sinY + pos.z() * cosY;
+                            float y = pos.y() * cosX - z * sinX;
+                            
+                            // Apply perspective division (simple)
+                            float perspective = 1.0f / (1.0f + z * 0.001f);
+                            
+                            // Scale and translate to screen coordinates
+                            float screenX = x * 50 * m_zoom * perspective + width() / 2;
+                            float screenY = y * 50 * m_zoom * perspective + height() / 2;
+                            
+                            vertices[t * 3 + v].set(screenX, screenY);
+                        }
+                    }
+                }
+                
+                geometryNode->setGeometry(geometry);
+                geometryNode->setFlag(QSGNode::OwnsGeometry);
+                
+                // Create material
+                QSGFlatColorMaterial *material = new QSGFlatColorMaterial();
+                QColor color = QColor::fromRgbF(object.vertices.first().color.x(),
+                                              object.vertices.first().color.y(),
+                                              object.vertices.first().color.z());
+                material->setColor(color);
+                geometryNode->setMaterial(material);
+                geometryNode->setFlag(QSGNode::OwnsMaterial);
+                
+                rootNode->appendChildNode(geometryNode);
+            } else {
+                // Fallback: create a simple rectangle if no proper geometry
+                QSGSimpleRectNode *rectNode = new QSGSimpleRectNode();
+                
+                QVector3D pos = object.vertices.first().position;
+                
+                // Apply transformations
+                pos -= QVector3D(m_cameraX, m_cameraY, m_cameraZ);
+                
+                float cosY = cos(qDegreesToRadians(m_rotationY));
+                float sinY = sin(qDegreesToRadians(m_rotationY));
+                float cosX = cos(qDegreesToRadians(m_rotationX));
+                float sinX = sin(qDegreesToRadians(m_rotationX));
+                
+                float x = pos.x() * cosY - pos.z() * sinY;
+                float z = pos.x() * sinY + pos.z() * cosY;
+                float y = pos.y() * cosX - z * sinX;
+                
+                float screenX = x * 50 * m_zoom + width() / 2;
+                float screenY = y * 50 * m_zoom + height() / 2;
+                
+                QRectF rect(screenX - 10, screenY - 10, 20, 20);
+                rectNode->setRect(rect);
+                
+                QColor color = QColor::fromRgbF(object.vertices.first().color.x(),
+                                              object.vertices.first().color.y(),
+                                              object.vertices.first().color.z());
+                rectNode->setColor(color);
+                
+                rootNode->appendChildNode(rectNode);
+            }
         }
     }
     
