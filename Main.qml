@@ -95,8 +95,26 @@ ApplicationWindow {
                         ColumnLayout {
                             anchors.fill: parent
 
+                            RowLayout {
+                                Layout.fillWidth: true
+                                
+                                Text {
+                                    text: "Control Mode:"
+                                    color: "white"
+                                }
+                                
+                                ComboBox {
+                                    id: controlModeCombo
+                                    model: ["Object Rotation", "Camera Control"]
+                                    currentIndex: 0
+                                    Layout.fillWidth: true
+                                }
+                            }
+
                             Text {
-                                text: "Rotation X: " + Math.round(rotationXSlider.value)
+                                text: controlModeCombo.currentIndex === 0 ? 
+                                      "Object Rotation X: " + Math.round(rotationXSlider.value) :
+                                      "Camera Position X: " + cameraXSlider.value.toFixed(2)
                                 color: "white"
                             }
                             Slider {
@@ -106,10 +124,22 @@ ApplicationWindow {
                                 to: 360
                                 value: renderer.rotationX
                                 onValueChanged: renderer.rotationX = value
+                                visible: controlModeCombo.currentIndex === 0
+                            }
+                            Slider {
+                                id: cameraXSlider
+                                Layout.fillWidth: true
+                                from: -10
+                                to: 10
+                                value: renderer.cameraX
+                                onValueChanged: renderer.cameraX = value
+                                visible: controlModeCombo.currentIndex === 1
                             }
 
                             Text {
-                                text: "Rotation Y: " + Math.round(rotationYSlider.value)
+                                text: controlModeCombo.currentIndex === 0 ? 
+                                      "Object Rotation Y: " + Math.round(rotationYSlider.value) :
+                                      "Camera Position Y: " + cameraYSlider.value.toFixed(2)
                                 color: "white"
                             }
                             Slider {
@@ -119,10 +149,22 @@ ApplicationWindow {
                                 to: 360
                                 value: renderer.rotationY
                                 onValueChanged: renderer.rotationY = value
+                                visible: controlModeCombo.currentIndex === 0
+                            }
+                            Slider {
+                                id: cameraYSlider
+                                Layout.fillWidth: true
+                                from: -10
+                                to: 10
+                                value: renderer.cameraY
+                                onValueChanged: renderer.cameraY = value
+                                visible: controlModeCombo.currentIndex === 1
                             }
 
                             Text {
-                                text: "Rotation Z: " + Math.round(rotationZSlider.value)
+                                text: controlModeCombo.currentIndex === 0 ? 
+                                      "Object Rotation Z: " + Math.round(rotationZSlider.value) :
+                                      "Camera Position Z: " + cameraZSlider.value.toFixed(2)
                                 color: "white"
                             }
                             Slider {
@@ -132,6 +174,48 @@ ApplicationWindow {
                                 to: 360
                                 value: renderer.rotationZ
                                 onValueChanged: renderer.rotationZ = value
+                                visible: controlModeCombo.currentIndex === 0
+                            }
+                            Slider {
+                                id: cameraZSlider
+                                Layout.fillWidth: true
+                                from: 1
+                                to: 20
+                                value: renderer.cameraZ
+                                onValueChanged: renderer.cameraZ = value
+                                visible: controlModeCombo.currentIndex === 1
+                            }
+
+                            Text {
+                                text: controlModeCombo.currentIndex === 1 ? 
+                                      "Camera Rotation X: " + Math.round(cameraRotXSlider.value) : ""
+                                color: "white"
+                                visible: controlModeCombo.currentIndex === 1
+                            }
+                            Slider {
+                                id: cameraRotXSlider
+                                Layout.fillWidth: true
+                                from: -90
+                                to: 90
+                                value: renderer.cameraRotationX
+                                onValueChanged: renderer.cameraRotationX = value
+                                visible: controlModeCombo.currentIndex === 1
+                            }
+
+                            Text {
+                                text: controlModeCombo.currentIndex === 1 ? 
+                                      "Camera Rotation Y: " + Math.round(cameraRotYSlider.value) : ""
+                                color: "white"
+                                visible: controlModeCombo.currentIndex === 1
+                            }
+                            Slider {
+                                id: cameraRotYSlider
+                                Layout.fillWidth: true
+                                from: -180
+                                to: 180
+                                value: renderer.cameraRotationY
+                                onValueChanged: renderer.cameraRotationY = value
+                                visible: controlModeCombo.currentIndex === 1
                             }
 
                             Text {
@@ -224,7 +308,7 @@ ApplicationWindow {
         Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            color: "#1e1e1e"
+            color: "#DBDBDB"
             border.color: "#555"
 
             OpenGLRenderer {
@@ -243,10 +327,28 @@ ApplicationWindow {
                     anchors.fill: parent
                     property real lastX: 0
                     property real lastY: 0
+                    property bool rightPressed: false
+                    property bool middlePressed: false
+                    
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
 
                     onPressed: {
                         lastX = mouse.x
                         lastY = mouse.y
+                        
+                        if (mouse.button === Qt.RightButton) {
+                            rightPressed = true
+                        } else if (mouse.button === Qt.MiddleButton) {
+                            middlePressed = true
+                        }
+                    }
+                    
+                    onReleased: {
+                        if (mouse.button === Qt.RightButton) {
+                            rightPressed = false
+                        } else if (mouse.button === Qt.MiddleButton) {
+                            middlePressed = false
+                        }
                     }
 
                     onPositionChanged: {
@@ -254,8 +356,25 @@ ApplicationWindow {
                             var deltaX = mouse.x - lastX
                             var deltaY = mouse.y - lastY
                             
-                            renderer.rotationY += deltaX * 0.5
-                            renderer.rotationX += deltaY * 0.5
+                            if (controlModeCombo.currentIndex === 0) {
+                                // Object rotation mode (existing behavior)
+                                renderer.rotationY += deltaX * 0.5
+                                renderer.rotationX += deltaY * 0.5
+                            } else {
+                                // Camera control mode
+                                if (rightPressed) {
+                                    // Right click + drag: Camera position (panning)
+                                    renderer.cameraX += deltaX * 0.01
+                                    renderer.cameraY -= deltaY * 0.01
+                                } else if (middlePressed) {
+                                    // Middle click + drag: Camera Z position (forward/backward)
+                                    renderer.cameraZ += deltaY * 0.05
+                                } else {
+                                    // Left click + drag: Camera rotation (look around)
+                                    renderer.cameraRotationY += deltaX * 0.5
+                                    renderer.cameraRotationX += deltaY * 0.5
+                                }
+                            }
                             
                             lastX = mouse.x
                             lastY = mouse.y
@@ -264,17 +383,38 @@ ApplicationWindow {
 
                     onWheel: {
                         var delta = wheel.angleDelta.y / 120
-                        renderer.zoom += delta * 0.1
+                        if (controlModeCombo.currentIndex === 0) {
+                            // Object mode: zoom
+                            renderer.zoom += delta * 0.1
+                        } else {
+                            // Camera mode: move forward/backward
+                            renderer.cameraZ -= delta * 0.5
+                        }
                     }
                 }
             }
 
-            Text {
+            Column {
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.margins: 10
-                text: "Mouse: Drag to rotate | Wheel: Zoom"
-                color: "#888"
+                spacing: 2
+                
+                Text {
+                    text: controlModeCombo.currentIndex === 0 ? 
+                          "Object Mode - Left Drag: Rotate | Wheel: Zoom" :
+                          "Camera Mode - Left Drag: Look Around"
+                    color: "#888"
+                    font.pixelSize: 12
+                }
+                
+                Text {
+                    text: controlModeCombo.currentIndex === 1 ? 
+                          "Right Drag: Pan | Middle Drag: Forward/Back | Wheel: Move" : ""
+                    color: "#888"
+                    font.pixelSize: 12
+                    visible: controlModeCombo.currentIndex === 1
+                }
             }
         }
     }

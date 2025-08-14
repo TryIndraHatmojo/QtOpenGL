@@ -62,6 +62,11 @@ OpenGLRenderer::OpenGLRenderer(QQuickItem *parent)
     , m_rotationY(0.0f)
     , m_rotationZ(0.0f)
     , m_zoom(1.0f)
+    , m_cameraX(0.0f)
+    , m_cameraY(0.0f)
+    , m_cameraZ(5.0f)
+    , m_cameraRotationX(0.0f)
+    , m_cameraRotationY(0.0f)
     , m_initialized(false)
 {
     setFlag(ItemHasContents, true);
@@ -111,6 +116,56 @@ void OpenGLRenderer::setZoom(float zoom)
     m_zoom = qMax(0.1f, zoom);
     update();
     emit zoomChanged();
+}
+
+void OpenGLRenderer::setCameraX(float x)
+{
+    if (qFuzzyCompare(m_cameraX, x))
+        return;
+    
+    m_cameraX = x;
+    update();
+    emit cameraXChanged();
+}
+
+void OpenGLRenderer::setCameraY(float y)
+{
+    if (qFuzzyCompare(m_cameraY, y))
+        return;
+    
+    m_cameraY = y;
+    update();
+    emit cameraYChanged();
+}
+
+void OpenGLRenderer::setCameraZ(float z)
+{
+    if (qFuzzyCompare(m_cameraZ, z))
+        return;
+    
+    m_cameraZ = z;
+    update();
+    emit cameraZChanged();
+}
+
+void OpenGLRenderer::setCameraRotationX(float rotation)
+{
+    if (qFuzzyCompare(m_cameraRotationX, rotation))
+        return;
+    
+    m_cameraRotationX = rotation;
+    update();
+    emit cameraRotationXChanged();
+}
+
+void OpenGLRenderer::setCameraRotationY(float rotation)
+{
+    if (qFuzzyCompare(m_cameraRotationY, rotation))
+        return;
+    
+    m_cameraRotationY = rotation;
+    update();
+    emit cameraRotationYChanged();
 }
 
 void OpenGLRenderer::addCube(float x, float y, float z, float size, const QColor &color)
@@ -231,10 +286,31 @@ QSGNode* OpenGLRenderer::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData*)
             // Create a simple rectangle to represent each 3D object
             QSGSimpleRectNode *rectNode = new QSGSimpleRectNode();
             
-            // Position based on object's first vertex with rotation applied
+            // Position based on object's first vertex with camera transformations
             QVector3D pos = object.vertices.first().position;
             
-            // Apply rotations (simple 2D transformation)
+            // Apply camera translation (move world relative to camera)
+            pos -= QVector3D(m_cameraX, m_cameraY, m_cameraZ);
+            
+            // Apply camera rotations
+            float cosCamY = cos(qDegreesToRadians(m_cameraRotationY));
+            float sinCamY = sin(qDegreesToRadians(m_cameraRotationY));
+            float cosCamX = cos(qDegreesToRadians(m_cameraRotationX));
+            float sinCamX = sin(qDegreesToRadians(m_cameraRotationX));
+            
+            // Rotate around Y axis (camera rotation Y)
+            float tempX = pos.x() * cosCamY + pos.z() * sinCamY;
+            float tempZ = -pos.x() * sinCamY + pos.z() * cosCamY;
+            pos.setX(tempX);
+            pos.setZ(tempZ);
+            
+            // Rotate around X axis (camera rotation X)
+            float tempY = pos.y() * cosCamX - pos.z() * sinCamX;
+            tempZ = pos.y() * sinCamX + pos.z() * cosCamX;
+            pos.setY(tempY);
+            pos.setZ(tempZ);
+            
+            // Apply object rotations (existing rotation system)
             float cosY = cos(qDegreesToRadians(m_rotationY));
             float sinY = sin(qDegreesToRadians(m_rotationY));
             float cosX = cos(qDegreesToRadians(m_rotationX));

@@ -30,6 +30,11 @@ class OpenGLRenderer : public QQuickItem
     Q_PROPERTY(float rotationY READ rotationY WRITE setRotationY NOTIFY rotationYChanged)
     Q_PROPERTY(float rotationZ READ rotationZ WRITE setRotationZ NOTIFY rotationZChanged)
     Q_PROPERTY(float zoom READ zoom WRITE setZoom NOTIFY zoomChanged)
+    Q_PROPERTY(float cameraX READ cameraX WRITE setCameraX NOTIFY cameraXChanged)
+    Q_PROPERTY(float cameraY READ cameraY WRITE setCameraY NOTIFY cameraYChanged)
+    Q_PROPERTY(float cameraZ READ cameraZ WRITE setCameraZ NOTIFY cameraZChanged)
+    Q_PROPERTY(float cameraRotationX READ cameraRotationX WRITE setCameraRotationX NOTIFY cameraRotationXChanged)
+    Q_PROPERTY(float cameraRotationY READ cameraRotationY WRITE setCameraRotationY NOTIFY cameraRotationYChanged)
 
 public:
     explicit OpenGLRenderer(QQuickItem *parent = nullptr);
@@ -47,6 +52,21 @@ public:
     float zoom() const { return m_zoom; }
     void setZoom(float zoom);
 
+    float cameraX() const { return m_cameraX; }
+    void setCameraX(float x);
+
+    float cameraY() const { return m_cameraY; }
+    void setCameraY(float y);
+
+    float cameraZ() const { return m_cameraZ; }
+    void setCameraZ(float z);
+
+    float cameraRotationX() const { return m_cameraRotationX; }
+    void setCameraRotationX(float rotation);
+
+    float cameraRotationY() const { return m_cameraRotationY; }
+    void setCameraRotationY(float rotation);
+
     // Functions to be called from QML
     Q_INVOKABLE void addCube(float x, float y, float z, float size, const QColor &color);
     Q_INVOKABLE void addSphere(float x, float y, float z, float radius, int segments, const QColor &color);
@@ -62,6 +82,11 @@ signals:
     void rotationYChanged();
     void rotationZChanged();
     void zoomChanged();
+    void cameraXChanged();
+    void cameraYChanged();
+    void cameraZChanged();
+    void cameraRotationXChanged();
+    void cameraRotationYChanged();
 
 protected:
     QSGNode* updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData* updatePaintNodeData) override;
@@ -92,6 +117,12 @@ private:
     float m_rotationY;
     float m_rotationZ;
     float m_zoom;
+
+    float m_cameraX;
+    float m_cameraY;
+    float m_cameraZ;
+    float m_cameraRotationX;
+    float m_cameraRotationY;
 
     bool m_initialized;
 };
